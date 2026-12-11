@@ -1,0 +1,268 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      repackage:
+        description: "Publish a packaging-only .N+1 even though this declared state is released"
+        type: boolean
+        default: false
+      reconcile:
+        description: "Set by the nightly reconcile backstop; decided like a push (release-decision.sh)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: >-
+    release-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      ver: ${{ steps.ver.outputs.ver }}
+      publish: ${{ steps.ver.outputs.publish }}
+      mode: ${{ steps.ver.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - name: Derive and check the version and publish decision
+        id: ver
+        env:
+          LOCAL_RELEASE: ${{ inputs.repackage }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product antigravity-cli --repo "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/decision"
+          echo "::notice title=release decision::$(tr '\n' ' ' < "$RUNNER_TEMP/decision")"
+          cat "$RUNNER_TEMP/decision"
+          get() { sed -n "s/^$1=//p" "$RUNNER_TEMP/decision"; }
+          ver="$(get version)"; pub="$(get publish)"; mode="$(get mode)"
+          # spec: shipyard check-release-version.sh -- check both the version and its release notes gate
+          ver_derived="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product antigravity-cli --mode "$mode")"
+          [ "$ver" = "$ver_derived" ]
+          sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product antigravity-cli --version "$ver" \
+            --sha "$GITHUB_SHA" --mode "$mode" --publishing "$pub"
+          { echo "ver=$ver"; echo "publish=$pub"; echo "mode=$mode"; } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: [version-check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      ver: ${{ steps.ver.outputs.ver }}
+      publish: ${{ steps.ver.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install mavericks-shipyard
+        uses: Mavergreen/shipyard/.github/actions/install@v1
+
+      - name: Record the toolchain
+        run: |
+          uname -a
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      - name: Record the pre-build tree
+        run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh" --record
+
+      - name: Use the checked version
+        id: ver
+        run: |
+          printf '%s\n' "${{ needs.version-check.outputs.ver }}" > VERSION
+          { echo "ver=${{ needs.version-check.outputs.ver }}"; echo "publish=${{ needs.version-check.outputs.publish }}"; } >> "$GITHUB_OUTPUT"
+
+      - name: Configure (x86_64, pinned 10.9 SDK, with the updater)
+        run: shipyard-cmake --preset x86_64 -DANTIGRAVITY_BUILD_UPDATER=ON
+
+      - name: Build + compat guard
+        run: shipyard-cmake --build --preset x86_64
+
+      - name: Run the repo's tests
+        run: sh "$SHIPYARD_SCRIPTS/run-repo-tests.sh" --strict-host
+
+      - name: Locate the build
+        run: echo "BUILD=${MAVERICKS_BUILD_ROOT:-${TMPDIR:-/tmp}/mm-build}/$(basename "$PWD")-x86_64" >> "$GITHUB_ENV"
+
+      - name: Package the standalone archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGY_SEATBELT_DYLIB: ${{ env.BUILD }}/libagy-seatbelt.dylib
+        run: |
+          set -eu
+          sa="$(sh packaging/build-standalone.sh "${{ steps.ver.outputs.ver }}" "$BUILD/dist")"
+          [ -f "$sa" ] || { echo "::error::build-standalone.sh did not print an archive path: $sa"; exit 1; }
+          echo "SA=$sa" >> "$GITHUB_ENV"
+
+      - name: Package the .pkg, derived from the archive
+        run: sh packaging/build-pkg.sh "$BUILD" "${{ steps.ver.outputs.ver }}" "$BUILD/dist/antigravity-cli-${{ steps.ver.outputs.ver }}.pkg" "$SA"
+
+      - name: Verify the package payload
+        run: |
+          set -eu
+          mkdir -p "$BUILD/drydock"
+          sh packaging/fetch-drydock.sh "$(cat components/drydock/version)" "$BUILD/drydock"
+          sh packaging/verify-pkg.sh "$BUILD/dist/antigravity-cli-${{ steps.ver.outputs.ver }}.pkg" "$BUILD/drydock/drydock-macho-rewrite"
+
+      - name: Ship the one-command installer
+        run: cp install.sh "$BUILD/dist/install.sh"
+
+      - name: Release notes
+        run: |
+          set -eu
+          VER="${{ steps.ver.outputs.ver }}"
+          sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$VER" --version "$VER" \
+            --product "Antigravity CLI" --min-os 10.9.5 --standalone "$SA" --out "$BUILD/dist/RELEASE_NOTES.md"
+
+      - name: Record the declared state in the notes
+        if: steps.ver.outputs.publish == 'yes'
+        run: |
+          set -eu
+          digest="$(sh "$SHIPYARD_SCRIPTS/release-state.sh")"
+          sh "$SHIPYARD_SCRIPTS/release-state-record.sh" --notes-file "$BUILD/dist/RELEASE_NOTES.md" --digest "$digest"
+
+      - name: Unsigned stand-in feeds (never published)
+        if: steps.ver.outputs.publish != 'yes'
+        run: sh "$SHIPYARD_SCRIPTS/stand-in-feeds.sh" "$BUILD/dist" "${{ steps.ver.outputs.ver }}"
+
+      - name: EdDSA-sign the .pkg + write antigravity-cli.xml
+        if: steps.ver.outputs.publish == 'yes'
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          printenv SPARKLE_PRIVATE_KEY | grep -q . || { echo "::error::SPARKLE_PRIVATE_KEY secret not set"; exit 1; }
+          VER="${{ steps.ver.outputs.ver }}"
+          PKG="$BUILD/dist/antigravity-cli-$VER.pkg"
+          sh "$SHIPYARD_SCRIPTS/sign_and_appcast.sh" \
+            --product antigravity-cli --feed-dir "$BUILD/dist" \
+            --channel-title "Antigravity CLI for Mavericks" --version "$VER" \
+            --pkg-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/$VER/$(basename "$PKG")" \
+            --notes-file "$BUILD/dist/RELEASE_NOTES.md" --pkg "$PKG" --min-os 10.9.5
+
+      - name: Artifact conformance
+        run: |
+          sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" "$BUILD/dist" "${{ steps.ver.outputs.ver }}" \
+            | sh "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"
+
+      - name: The feed is an upgrade on its line
+        if: steps.ver.outputs.publish == 'yes'
+        run: |
+          set -eu
+          sh "$SHIPYARD_SCRIPTS/assert_appcast_upgradeable.sh" --appcast "$BUILD/dist/antigravity-cli.xml" \
+            --version "${{ steps.ver.outputs.ver }}" --tag-glob '[0-9]*.[0-9]*'
+
+      - name: The build must not have written into the source tree
+        run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: antigravity-cli
+          path: ${{ env.BUILD }}/dist/*
+
+  # spec: SKILL.md "Acceptance on real 10.9" -- this run's pkg and standalone archive, installed in a stock
+  #       10.9.5 guest over the pinned recaulk, libcxx22 and computer-use-macosx it requires, and run; exit 77 fails here
+  on-mavericks:
+    needs: [version-check, build]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install mavericks-shipyard
+        uses: Mavergreen/shipyard/.github/actions/install@v1
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: antigravity-cli
+          path: dist
+
+      - name: Stage the pinned requirements and shipyard's scripts for the guest
+        run: |
+          set -eu
+          fetch() { sh "$SHIPYARD_SCRIPTS/fetch-release-pkg.sh" "$@" deps >/dev/null; }
+          r="$(tr -d '[:space:]' < components/recaulk/version)"
+          l="$(tr -d '[:space:]' < components/libcxx22/version)"
+          c="$(tr -d '[:space:]' < components/computer-use-macosx/version)"
+          fetch recaulk "$r" "recaulk-$r.pkg"
+          fetch clang-22 "$l" "libcxx22-$l.pkg"
+          fetch computer-use-macosx "$c" "computer-use-macosx-$c.pkg"
+          cp -R "$SHIPYARD_SCRIPTS" .shipyard-scripts
+          git log -1 --format=%ct > deps/source-date-epoch
+          ls deps dist
+
+      - name: On Mac OS X 10.9, install this run's antigravity-cli and run it
+        uses: Mavergreen/mavericks-vm@v1
+        env:
+          AGY_EXPECT_VERSION: ${{ needs.version-check.outputs.ver }}
+          AGY_STANDALONE_ARCHIVE: dist/antigravity-cli-${{ needs.version-check.outputs.ver }}-macos-x86_64.tar.gz
+        with:
+          image-key: ${{ secrets.MAVERICKS_VM_KEY }}
+          envs: 'AGY_EXPECT_VERSION AGY_STANDALONE_ARCHIVE'
+          run: |
+            set -eu
+            sw_vers
+            for p in deps/recaulk-*.pkg deps/libcxx22-*.pkg deps/computer-use-macosx-*.pkg "dist/antigravity-cli-$AGY_EXPECT_VERSION.pkg"; do
+              sudo installer -pkg "$p" -target /
+            done
+            export PATH="/usr/local/mavergreen/bin:$PATH"
+            SOURCE_DATE_EPOCH="$(cat deps/source-date-epoch)"; export SOURCE_DATE_EPOCH
+            TMPDIR="${TMPDIR:-$(getconf DARWIN_USER_TEMP_DIR)}"; export TMPDIR
+            sh tests/smoke-mavericks.sh || { echo "tests/smoke-mavericks.sh failed (77 is a failure here)"; exit 1; }
+            SHIPYARD_SCRIPTS="$PWD/.shipyard-scripts" sh .shipyard-scripts/run-repo-tests.sh
+
+  scan:
+    needs: [build]
+    if: always() && (needs.build.outputs.publish == 'yes')
+    permissions:
+      actions: read
+      contents: read
+    uses: Mavergreen/shipyard/.github/workflows/scan-for-key.yml@v1
+    with:
+      artifact: antigravity-cli
+    secrets:
+      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+
+  publish:
+    needs: [version-check, build, on-mavericks, scan]
+    if: needs.build.outputs.publish == 'yes'
+    permissions:
+      contents: write
+    uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
+    with:
+      version: ${{ needs.build.outputs.ver }}
+      product: antigravity-cli
+      release-mode: ${{ needs.version-check.outputs.mode }}
+      artifact: antigravity-cli
+
+  required:
+    name: required (release)
+    if: always()
+    needs: [version-check, build, on-mavericks, scan, publish]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Mavergreen/shipyard/.github/actions/required-gate@v1
+        with:
+          needs: ${{ toJSON(needs) }}
