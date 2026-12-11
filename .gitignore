@@ -1,0 +1,6 @@
+/VERSION
+/dist/
+CMakeUserPresets.json
+/.superpowers/
+/.idea/
+._*

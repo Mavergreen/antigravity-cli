@@ -1,0 +1,51 @@
+# Build ingredients
+
+Everything Mavergreen/antigravity-cli (`dev.mavergreen.antigravity-cli`, installed at `/usr/local/mavergreen/antigravity-cli`) depends on, and how a change to it reaches a release.
+
+Antigravity itself is never shipped: the launcher downloads upstream binaries on the user's Mac into `~/.local/share/antigravity-cli/versions` and caches patched copies under `~/.local/share/antigravity-cli/cache/<version>-<flavour>-<key>/agy` (or under `$XDG_DATA_HOME/antigravity-cli`). The standalone archive bundles `drydock-macho-rewrite`, `libagy-seatbelt.dylib`, `recaulk`, `libcxx22`, and `computer-use-macosx`; the package carries the launcher, `drydock-macho-rewrite`, `libagy-seatbelt.dylib`, `requires`, and the Sparkle updater.
+
+## Runtime requires
+
+Verified present before launch (`share/antigravity-cli/requires`); bundled under `deps/` in the standalone archive, and installed as `.pkg` prerequisites for the `.pkg`.
+
+- recaulk
+- libcxx22
+- computer-use-macosx
+
+## Build ingredients
+
+| Ingredient | Pinned in | Renovate | On a bump |
+|---|---|---|---|
+| Antigravity (`agy`, Google), the upstream the launcher seeds | `UPSTREAM_VERSION` | ✅ custom manager, `custom.google-manifest` datasource | the push to `main` cuts `<new>-mavericks.1` |
+| `drydock-macho-rewrite`, the binary rewriter the launcher runs on Antigravity | `components/drydock/version`, verified against its release's `SHA256SUMS` at package time | ✅ custom manager, `github-releases` on `Mavergreen/drydock` | a bump repackages via `.N+1` |
+| Recaulk, the compatibility library (`libRecaulkSystem.dylib`) | `components/recaulk/version`, bare `YYYYMMDD.N` tag | ✅ custom manager, `github-releases` on `Mavergreen/recaulk` | a bump repackages the standalone archive and updates `requires` |
+| libcxx22, the libc++ runtime (`libc++.1.dylib`) | `components/libcxx22/version`, bare `Mavergreen/clang-22` release tag | ✅ custom manager, `github-releases` on `Mavergreen/clang-22` | a bump repackages the standalone archive and updates `requires` |
+| computer-use-macosx, the MCP server (`computer-use-macosx`) | `components/computer-use-macosx/version`, bare `YYYYMMDD.N` tag | ✅ custom manager, `github-releases` on `Mavergreen/computer-use-macosx` | a bump repackages the standalone archive and updates `requires` |
+| MacOSX10.9 SDK, CMake modules, compat guard, packaging and signing scripts | `Mavergreen/shipyard@v1` | ✅ github-actions manager tracks the tag | `@v1` moves without the pin changing, so nothing repackages by itself |
+| Sparkle, in the updater | shipyard's `fetch_sparkle_framework.sh`, pinned by hash there | ❌ untrackable: shipyard owns that pin | follows shipyard |
+
+## Versioning
+
+- port
+
+## Declared state
+
+- upstream: UPSTREAM_VERSION
+- drydock: components/drydock/version
+- recaulk: components/recaulk/version
+- libcxx22: components/libcxx22/version
+- computer-use-macosx: components/computer-use-macosx/version
+
+## Trust
+
+- trust: binary patching with drydock and recaulk injection
+
+## Upstream release notes
+
+No upstream release notes: Google does not publish per-version Antigravity CLI release notes URLs.
+
+## Conformance deviations
+
+- standalone-install-name:deps/libcxx22/lib/libc++abi.1.dylib: the family ABI forwarding library uses one identity per process and is loaded by its companion through @loader_path. Retire with the corresponding clang-22 exception.
+- cxxabi:antigravity-cli-*/deps/libcxx22/lib/libc++abi.1.dylib: the archive carries one byte-identical copy of the verified family ABI forwarding library, which the patched Antigravity loads through the bundled libc++. Retire with the corresponding libcxx22 conformance declaration.
+- cxxabi:antigravity-cli-*/deps/recaulk/lib/librecaulk-cxxabi-exports.a: the archive carries Recaulk's own standalone archive unchanged, and with it this static archive, which deliberately defines the two C++ ABI vtables the system exports for libcxx22's libc++abi.1.dylib; nothing in this archive links it. Retire with the corresponding recaulk conformance declaration.
