@@ -6,6 +6,10 @@ set -eu
 . "$(dirname "$0")/lib/harness.sh"
 [ -n "${AGY_EXPECT_VERSION:-}" ] || { echo "smoke-mavericks: AGY_EXPECT_VERSION unset; nothing installed to check" >&2; exit 77; }
 h_setup
+# spec: tests/smoke-mavericks.sh -- exercise the real upstream manifest and host tools against a fresh HOME
+unset AGY_UPSTREAM_MANIFEST
+PATH="$H_ORIG_PATH"
+export PATH
 MG=/usr/local/mavergreen
 T="$MG/antigravity-cli"
 
