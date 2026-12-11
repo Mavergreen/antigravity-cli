@@ -1,0 +1,157 @@
+#!/usr/bin/perl
+# platform: macOS-only -- translates modern Seatbelt SBPL profiles for Mac OS X 10.9's sandbox-exec
+use strict;
+use warnings;
+use File::Temp ();
+
+my $real = $ENV{AGY_REAL_SANDBOX_EXEC} || '/usr/bin/sandbox-exec';
+
+sub unescape_sbpl_str {
+    my ($s) = @_;
+    $s =~ s/\\(["\\])/$1/g;
+    return $s;
+}
+
+sub prefix_to_sbpl_regex {
+    my ($raw) = @_;
+    my $s = unescape_sbpl_str($raw);
+    # Escape POSIX ERE metacharacters and SBPL string delimiter.
+    $s =~ s/([.\\^\$\*\+\?\{\}\[\]\|\(\)"])/\\$1/g;
+    return '#"^' . $s . '"';
+}
+
+sub translate_sbpl {
+    my ($text) = @_;
+
+    # 10.9 Seatbelt does not support (with message "...").
+    $text =~ s/[ \t]*\(with\s+message\s+"(?:\\.|[^"\\])*"\)//g;
+
+    # 10.9 rejects (target same-sandbox) on process-info* and process-info-listpids.
+    $text =~ s/\(allow\s+process-info\*\s+\(target\s+same-sandbox\)\)/(allow process-info-listpids)\n(allow process-info-pidinfo process-info-pidfdinfo process-info-pidfileportinfo process-info-setcontrol process-info-dirtycontrol process-info-rusage (target same-sandbox))/g;
+
+    # 10.9 rejects (target same-sandbox) on mach-priv-task-port; fail closed rather than widening.
+    $text =~ s/^[ \t]*\(allow\s+mach-priv-task-port\s+\(target\s+same-sandbox\)\)[ \t]*\r?\n?//mg;
+
+    # Drop operations introduced after 10.9 that have no 10.9 kernel equivalent.
+    for my $op (qw(
+        dynamic-code-generation
+        necp-client-open
+        system-necp-client-action
+        iokit-get-properties
+        socket-ioctl
+        socket-option-get
+        socket-option-set
+    )) {
+        my $q = quotemeta($op);
+        $text =~ s/^[ \t]*\((?:allow|deny)\s+$q(?:\s[^\n]*)?\)[ \t]*\r?\n?//mg;
+    }
+
+    # 10.9 has no sysctl-name or sysctl-name-prefix filter; keep operation-level rules intact.
+    $text =~ s/^[ \t]*\((?:allow|deny)\s+sysctl-(?:read|write)\s+\(sysctl-name(?:-prefix)?\s[^\n]*\)[ \t]*\r?\n?//mg;
+
+    # Rename 10.10+ IOKit operation/filter names to 10.9 equivalents.
+    $text =~ s/\biokit-open-user-client\b/iokit-open/g;
+    $text =~ s/\biokit-registry-entry-class\b/iokit-user-client-class/g;
+
+    # 10.9 spells process-exec without trailing wildcard and has no file-map-executable op.
+    $text =~ s/\bprocess-exec\*/process-exec/g;
+    $text =~ s/\bfile-map-executable\b[ \t]+//g;
+    $text =~ s/\bfile-map-executable\b/file-read-data/g;
+
+    # 10.9 lacks *-name-prefix filters, but supports *-name-regex.
+    $text =~ s/\((ipc-posix-name|global-name|local-name)-prefix\s+"((?:\\.|[^"\\])*)"\)/"(" . $1 . "-regex " . prefix_to_sbpl_regex($2) . ")"/ge;
+
+    # 10.9 requires "*" or "localhost" (not numeric loopback IPs) in (remote tcp "...").
+    $text =~ s/\((remote|local)\s+(tcp|udp|ip)\s+"(?:127\.0\.0\.1|\[::1\])(:[^"]*)?"\)/"($1 $2 \"localhost" . (defined $3 ? $3 : "") . "\")"/ge;
+
+    # Permit read-only + exec access under /opt (e.g. pkgsrc /opt/pkg, MacPorts /opt/local)
+    # while keeping /opt non-writable and preserving any later subpath-specific denies.
+    $text =~ s/^[ \t]*\(deny\s+file-read\*\s+file-write\*\s+file-ioctl\s+process-exec\s+\(subpath\s+"\/opt"\)\)[ \t]*$/(deny file-write* file-ioctl (subpath "\/opt"))\n(allow file-read* process-exec (subpath "\/opt"))/mg;
+
+    return $text;
+}
+
+my @out;
+my $translated;
+my $i = 0;
+while ($i < @ARGV) {
+    my $a = $ARGV[$i];
+    if ($a eq '--') {
+        push @out, @ARGV[$i .. $#ARGV];
+        last;
+    }
+    if (($a eq '-f' || $a eq '-p') && $i + 1 < @ARGV) {
+        my $val = $ARGV[$i + 1];
+        my $raw;
+        if ($a eq '-f') {
+            open my $fh, '<', $val or die "sandbox-exec: $val: $!\n";
+            local $/;
+            $raw = <$fh>;
+            close $fh;
+        } else {
+            $raw = $val;
+        }
+        $translated = translate_sbpl($raw);
+        push @out, '__AGY_PROFILE__';
+        $i += 2;
+        next;
+    }
+    if (($a eq '-n' || $a eq '-D') && $i + 1 < @ARGV) {
+        push @out, $a, $ARGV[$i + 1];
+        $i += 2;
+        next;
+    }
+    if ($a =~ /^-/) {
+        push @out, $a;
+        $i++;
+        next;
+    }
+    # First non-option is the command to execute; forward it and its args verbatim.
+    push @out, @ARGV[$i .. $#ARGV];
+    last;
+}
+
+if (!defined $translated) {
+    exec { $real } 'sandbox-exec', @out or die "sandbox-exec: $real: $!\n";
+}
+
+# Prefer inline -p (no temp files); fall back to a temp file only for very large profiles.
+if (length($translated) <= 131072) {
+    my @final;
+    for my $tok (@out) {
+        if ($tok eq '__AGY_PROFILE__') {
+            push @final, '-p', $translated;
+        } else {
+            push @final, $tok;
+        }
+    }
+    exec { $real } 'sandbox-exec', @final or die "sandbox-exec: $real: $!\n";
+}
+
+my ($tfh, $tpath) = File::Temp::tempfile('agy-sb-XXXXXX', TMPDIR => 1, SUFFIX => '.sb', UNLINK => 0);
+print {$tfh} $translated;
+close $tfh;
+my @final;
+for my $tok (@out) {
+    if ($tok eq '__AGY_PROFILE__') {
+        push @final, '-f', $tpath;
+    } else {
+        push @final, $tok;
+    }
+}
+my $pid = fork();
+if (!defined $pid) {
+    unlink $tpath;
+    die "sandbox-exec: fork: $!\n";
+}
+if ($pid == 0) {
+    exec { $real } 'sandbox-exec', @final or die "sandbox-exec: $real: $!\n";
+}
+waitpid $pid, 0;
+my $st = $?;
+unlink $tpath;
+if ($st & 127) {
+    kill($st & 127, $$);
+    exit(128 + ($st & 127));
+}
+exit($st >> 8);

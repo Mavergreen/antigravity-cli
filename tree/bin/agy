@@ -1,0 +1,67 @@
+#!/bin/sh
+# platform: macOS-only -- runs Antigravity on Mac OS X 10.9
+
+_ag_s="$0"
+_ag_n=0
+while [ -L "$_ag_s" ]; do
+  _ag_n=$((_ag_n+1))
+  [ "$_ag_n" -le 40 ] || { echo "agy: too many symlinks: $0" >&2; exit 1; }
+  _ag_t="$(readlink "$_ag_s")"
+  case "$_ag_t" in
+    /*) _ag_s="$_ag_t" ;;
+    *) _ag_s="$(dirname "$_ag_s")/$_ag_t" ;;
+  esac
+done
+
+_ag_x="$(CDPATH= cd -P "$(dirname "$_ag_s")" && pwd -P)/../libexec/antigravity-cli" || exit 1
+
+_ag_os_v="$(sw_vers -productVersion)"
+case "$_ag_os_v" in
+  10.9*)
+    for _ag_m in lib fetch patch select prune env; do
+      . "$_ag_x/$_ag_m.sh" || exit 1
+    done
+    ag_init "$0"
+
+    [ -f "$AGY_TREE/share/antigravity-cli/requires" ] || ag_die "missing $AGY_TREE/share/antigravity-cli/requires"
+    while read -r _ag_short _ag_url _ag_min || [ -n "$_ag_short" ]; do
+      [ -n "$_ag_short" ] || continue
+      # spec: a requirement the archive bundles under deps/ counts as installed; pkg installs sit beside AGY_TREE in AGY_MG
+      [ -d "$AGY_TREE/deps/$_ag_short" ] || [ -f "$AGY_MG/$_ag_short/mavergreen.plist" ] || ag_die "$_ag_short is not installed${_ag_url:+; get it from $_ag_url}"
+    done < "$AGY_TREE/share/antigravity-cli/requires"
+
+    ag_setup_env
+    AGY_RENDERED_DIR="$(ag_rendered_dir)"
+    AGY_RECIPE_KEY="$(ag_recipe_key)" || exit 1
+    V=$(ag_choose) || exit 1
+    _ag_bin="$(ag_entry "$V")" || exit 1
+    ag_prune "$(ag_entry_version "$_ag_bin")" "$V" || :
+    ag_prune_rendered || :
+    case "${1-}" in
+      update)
+        ag_note "Antigravity $V is installed and patched."
+        exit 0
+        ;;
+    esac
+    ag_setup_computer_use
+    exec "$_ag_bin" "$@"
+    ;;
+  *)
+    # platform: on modern macOS, fetch and run the unpatched upstream binary directly
+    for _ag_m in lib fetch select; do
+      . "$_ag_x/$_ag_m.sh" || exit 1
+    done
+    ag_init "$0"
+
+    ag_choose_raw() {
+       mkdir -p "$AGY_STATE" || exit 1
+       _ag_p="$(ag_latest)" || exit 1
+       [ -f "$AGY_VERSIONS/$_ag_p" ] || ag_fetch "$_ag_p"
+       printf '%s\n' "$AGY_VERSIONS/$_ag_p"
+    }
+
+    _ag_bin="$(ag_choose_raw)" || exit 1
+    chmod +x "$_ag_bin"
+    exec "$_ag_bin" "$@"
+    ;;
+esac

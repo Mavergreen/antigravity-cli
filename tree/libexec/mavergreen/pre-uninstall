@@ -1,0 +1,12 @@
+#!/bin/sh
+# platform: macOS-only -- shipyard's uninstall hook runs on Mac OS X 10.9
+cat <<'MSG'
+Each user's home keeps what Antigravity CLI for Mavericks put there, under ~/.local/share/antigravity-cli (or under XDG_DATA_HOME, when you set it to an absolute path):
+  versions/<version> (downloaded upstream binaries)
+  cache/<version>-pkg-<key>/agy (this launcher's patched copies of Antigravity)
+  state/rendered/pkg-* (the recipe and plugin manifest this package filled in)
+  state/ (the launcher's records, also used by the standalone archive: left in place)
+and ~/.local/bin/agy, if linked to the launcher, and ~/.gemini/config/plugins/computer-use-macosx, if linked to the rendered plugin.
+To remove them, each user runs:
+  rm -rf ~/.local/share/antigravity-cli ~/.gemini/config/plugins/computer-use-macosx
+MSG

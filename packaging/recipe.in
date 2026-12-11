@@ -1,0 +1,11 @@
+fixups        set      classic
+minos         at-most  10.9
+load-command  delete   codesig
+dylib         append   @TREE@/libexec/antigravity-cli/libagy-seatbelt.dylib
+import        redirect _execve /usr/lib/libSystem.B.dylib @TREE@/libexec/antigravity-cli/libagy-seatbelt.dylib
+dylib         replace  /usr/lib/libSystem.B.dylib  @recaulk@/lib/libRecaulkSystem.dylib
+dylib         replace  /usr/lib/libc++.1.dylib     @libcxx22@/lib/libc++.1.dylib
+import        redirect _SecTrustCopyCertificateChain /System/Library/Frameworks/Security.framework/Versions/A/Security @recaulk@/lib/libRecaulkSystem.dylib
+import        redirect _SecTrustEvaluateWithError /System/Library/Frameworks/Security.framework/Versions/A/Security @recaulk@/lib/libRecaulkSystem.dylib
+rpath         append   @recaulk@/lib
+rpath         append   @libcxx22@/lib
