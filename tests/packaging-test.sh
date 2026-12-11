@@ -2,6 +2,8 @@
 # platform: host-agnostic
 set -eu
 . "$(dirname "$0")/lib/harness.sh"
+# platform: 10.9 without the Command Line Tools (the on-mavericks guest) has only a stub git
+git --version >/dev/null 2>&1 || { echo "packaging-test: no working git here; the fixture repo needs one" >&2; exit 77; }
 h_setup
 
 out="$H/install-out"
