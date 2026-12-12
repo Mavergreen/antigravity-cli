@@ -1,0 +1,201 @@
+#!/usr/bin/perl
+# platform: host-agnostic -- queries Antigravity CLI usage via agy usage --json and perl 5.16+
+# spec: Purser Provider Protocol v1 (Mavergreen/purser DESIGN.md)
+use strict;
+use warnings;
+use B ();
+use Cwd ();
+use File::Basename ();
+use IPC::Open3 ();
+use JSON::PP ();
+use Symbol ();
+
+my $PROVIDER_NAME = 'Antigravity';
+my $JSON = JSON::PP->new->utf8->canonical(1);
+
+sub emit_and_exit {
+    my ($obj, $rc) = @_;
+    print $JSON->encode($obj), "\n";
+    exit($rc || 0);
+}
+
+sub fail_msg {
+    my ($msg) = @_;
+    emit_and_exit({
+        version => 1,
+        name    => $PROVIDER_NAME,
+        status  => 'error',
+        message => $msg,
+    }, 0);
+}
+
+sub is_json_num {
+    my ($v) = @_;
+    return 0 if !defined($v) || ref($v);
+    my $flags = B::svref_2object(\$v)->FLAGS;
+    return (($flags & (B::SVf_IOK() | B::SVf_NOK())) && !($flags & B::SVf_POK())) ? 1 : 0;
+}
+
+sub is_json_str {
+    my ($v) = @_;
+    return 0 if !defined($v) || ref($v);
+    my $flags = B::svref_2object(\$v)->FLAGS;
+    return ($flags & B::SVf_POK()) ? 1 : 0;
+}
+
+sub clamp_pct {
+    my ($v) = @_;
+    return 0.0 if !defined($v) || $v < 0;
+    return 100.0 if $v > 100;
+    return 0.0 + $v;
+}
+
+sub decode_json_safe {
+    my ($raw) = @_;
+    return undef unless defined($raw) && length($raw);
+    my $doc = eval { $JSON->decode($raw) };
+    return $@ ? undef : $doc;
+}
+
+sub find_agy_cli {
+    if (defined $ENV{PURSER_AGY_BIN} && length($ENV{PURSER_AGY_BIN}) && -x $ENV{PURSER_AGY_BIN}) {
+        return $ENV{PURSER_AGY_BIN};
+    }
+    my $self = Cwd::abs_path($0) || $0;
+    my $tree_bin = File::Basename::dirname($self) . '/../../../bin/agy';
+    return $tree_bin if -x $tree_bin;
+    return '/usr/local/mavergreen/bin/agy' if -x '/usr/local/mavergreen/bin/agy';
+    for my $dir (split /:/, ($ENV{PATH} || '')) {
+        next unless length($dir);
+        $dir =~ s{/+\z}{} unless $dir eq '/';
+        my $cand = "$dir/agy";
+        return $cand if -x $cand;
+    }
+    return undef;
+}
+
+sub first_line {
+    my ($s) = @_;
+    return '' unless defined $s;
+    for my $line (split /\r?\n/, $s) {
+        $line =~ s/^\s+|\s+\z//g;
+        return $line if length($line);
+    }
+    return '';
+}
+
+sub extract_error {
+    my ($doc, $stderr) = @_;
+    my $msg = '';
+    if (ref($doc) eq 'HASH') {
+        if (ref($doc->{error}) eq 'HASH' && is_json_str($doc->{error}{message})) {
+            $msg = $doc->{error}{message};
+        } elsif (is_json_str($doc->{error})) {
+            $msg = $doc->{error};
+        } elsif (is_json_str($doc->{message})) {
+            $msg = $doc->{message};
+        } elsif (is_json_str($doc->{response})) {
+            $msg = $doc->{response};
+        }
+    }
+    $msg = first_line($msg);
+    $msg = first_line($stderr) unless length($msg);
+    if ($msg =~ /sign(?:ed)?\s*in|logged?\s*out|not\s+authenticated|unauthenticated|login/i) {
+        return 'Not signed in: run "agy" to sign in';
+    }
+    if ($msg =~ /api\s*key/i) {
+        return 'Antigravity is using an API key; usage limits apply only to Google sign-in';
+    }
+    if ($msg =~ /offline|network|connect|dns|timed?\s*out|unreachable/i) {
+        return "Couldn't reach Google (offline?)";
+    }
+    return length($msg) ? $msg : 'Unexpected response from Antigravity';
+}
+
+sub window_label {
+    my ($group_name, $bucket) = @_;
+    my $g = is_json_str($group_name) ? $group_name : '';
+    $g =~ s/\s+models\z//i;
+    my $w = '';
+    if (is_json_str($bucket->{window})) {
+        if ($bucket->{window} eq 'weekly') {
+            $w = 'Weekly';
+        } elsif ($bucket->{window} eq '5h') {
+            $w = '5-hour';
+        } else {
+            $w = $bucket->{window};
+        }
+    } elsif (is_json_str($bucket->{name})) {
+        $w = $bucket->{name};
+    } elsif (is_json_str($bucket->{id})) {
+        $w = $bucket->{id};
+    }
+    return length($g) && length($w) ? "$g $w" : (length($w) ? $w : $g);
+}
+
+my $agy = find_agy_cli();
+fail_msg('Can\'t find "agy" to check usage') unless defined $agy;
+
+my ($in, $out);
+my $err = Symbol::gensym();
+my $pid = eval { IPC::Open3::open3($in, $out, $err, $agy, 'usage', '--json') };
+fail_msg('Could not run "agy" to check usage') if $@ || !$pid;
+close $in;
+local $/;
+my $stdout = <$out>;
+my $stderr = <$err>;
+$stdout = '' unless defined $stdout;
+$stderr = '' unless defined $stderr;
+close $out;
+close $err;
+waitpid($pid, 0);
+my $rc = ($? == -1 || ($? & 127)) ? -1 : ($? >> 8);
+
+my $doc = decode_json_safe($stdout);
+if ($rc != 0 || ref($doc) ne 'HASH' || !is_json_str($doc->{status}) || $doc->{status} ne 'SUCCESS') {
+    fail_msg(extract_error($doc, $stderr));
+}
+
+my $cmd = $doc->{command};
+my $data = ref($cmd) eq 'HASH' ? $cmd->{data} : undef;
+my $groups = ref($data) eq 'HASH' ? $data->{groups} : undef;
+fail_msg('Unexpected response from Antigravity') unless ref($groups) eq 'ARRAY';
+
+my @windows;
+my $tightest;
+
+for my $group (@$groups) {
+    next unless ref($group) eq 'HASH';
+    my $buckets = $group->{buckets};
+    next unless ref($buckets) eq 'ARRAY';
+    for my $bucket (@$buckets) {
+        next unless ref($bucket) eq 'HASH';
+        my $frac = $bucket->{remaining_fraction};
+        next unless is_json_num($frac);
+        my $label = window_label($group->{name}, $bucket);
+        next unless length($label);
+        my $rem = clamp_pct($frac * 100.0);
+        my $used = clamp_pct(100.0 - $rem);
+        my $win = {
+            label        => $label,
+            used_percent => $used,
+        };
+        if (is_json_str($bucket->{reset_time}) && length($bucket->{reset_time})) {
+            $win->{resets_at} = $bucket->{reset_time};
+        }
+        push @windows, $win;
+        $tightest = $rem if !defined($tightest) || $rem < $tightest;
+    }
+}
+
+my $res = {
+    version => 1,
+    name    => $PROVIDER_NAME,
+    status  => 'ok',
+    windows => \@windows,
+};
+if (defined $tightest) {
+    $res->{remaining_percent} = $tightest;
+}
+
+emit_and_exit($res, 0);

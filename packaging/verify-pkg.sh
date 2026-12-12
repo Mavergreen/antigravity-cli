@@ -22,6 +22,7 @@ t="$root/usr/local/mavergreen/antigravity-cli"
 need() { [ -e "$1" ] || { echo "verify-pkg: payload lacks ${1#"$root"/}" >&2; exit 1; }; }
 needx() { need "$1"; [ -x "$1" ] || { echo "verify-pkg: ${1#"$root"/} is not executable" >&2; exit 1; }; }
 needx "$t/bin/agy"
+needx "$t/share/purser/providers/agy"
 needx "$t/libexec/antigravity-cli/sandbox-exec"
 for m in lib fetch select env patch prune; do need "$t/libexec/antigravity-cli/$m.sh"; done
 need "$t/libexec/antigravity-cli/drydock-macho-rewrite"
