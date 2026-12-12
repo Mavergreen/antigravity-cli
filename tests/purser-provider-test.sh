@@ -24,7 +24,7 @@ export PURSER_AGY_BIN
 run_prov() { "$PROV" > "$H/out" 2> "$H/err" && rc=0 || rc=$?; }
 jq_get() { /usr/bin/perl -MJSON::PP -e 'my $d = JSON::PP->new->utf8->decode(do { local $/; <STDIN> }); my $v = eval $ARGV[0]; print defined($v) ? $v : "UNDEF"' "$1" < "$H/out"; }
 
-# spec: live agy usage --json shape with two model groups and weekly/5h buckets
+# spec: Mavergreen/purser DESIGN.md -- live agy usage --json shape with two model groups and weekly/5h buckets
 cat > "$H/agy.out" <<'JSON'
 {"conversation_id":"","status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.383156,"reset_time":"2026-12-18T11:30:23Z"},{"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":0.500387,"reset_time":"2026-12-12T02:30:23Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":1},{"id":"3p-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":0.22}]}]}}}
 JSON
@@ -44,7 +44,7 @@ h_assert_eq "Claude and GPT Weekly" "$(jq_get '$d->{windows}[2]{label}')" "third
 h_assert_eq "UNDEF" "$(jq_get '$d->{windows}[2]{resets_at}')" "absent reset_time omitted"
 h_assert_eq "Claude and GPT 5-hour" "$(jq_get '$d->{windows}[3]{label}')" "fourth bucket label"
 
-# spec: unauthenticated error from agy maps cleanly to sign-in guidance
+# spec: Mavergreen/purser DESIGN.md -- unauthenticated error from agy maps cleanly to sign-in guidance
 printf '{"status":"ERROR","message":"User is not signed in"}' > "$H/agy.out"
 printf '1' > "$H/agy.rc"
 run_prov
@@ -52,14 +52,14 @@ h_assert_eq 0 "$rc" "error returns structured json with exit 0"
 h_assert_eq "error" "$(jq_get '$d->{status}')" "auth error status"
 h_assert_eq 'Not signed in: run "agy" to sign in' "$(jq_get '$d->{message}')" "auth error message"
 
-# spec: API key mode error from agy maps cleanly
+# spec: Mavergreen/purser DESIGN.md -- API key mode error from agy maps cleanly
 printf '{"status":"ERROR","error":"Usage is unavailable with an API key"}' > "$H/agy.out"
 printf '1' > "$H/agy.rc"
 run_prov
 h_assert_eq "error" "$(jq_get '$d->{status}')" "api key error status"
 h_assert_eq "Antigravity is using an API key; usage limits apply only to Google sign-in" "$(jq_get '$d->{message}')" "api key error message"
 
-# spec: non-JSON failure with network error on stderr maps to offline
+# spec: Mavergreen/purser DESIGN.md -- non-JSON failure with network error on stderr maps to offline
 : > "$H/agy.out"
 printf 'failed to connect: network unreachable\n' > "$H/agy.err"
 printf '1' > "$H/agy.rc"

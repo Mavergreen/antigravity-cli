@@ -64,7 +64,6 @@ sub find_agy_cli {
     my $self = Cwd::abs_path($0) || $0;
     my $tree_bin = File::Basename::dirname($self) . '/../../../bin/agy';
     return $tree_bin if -x $tree_bin;
-    return '/usr/local/mavergreen/bin/agy' if -x '/usr/local/mavergreen/bin/agy';
     for my $dir (split /:/, ($ENV{PATH} || '')) {
         next unless length($dir);
         $dir =~ s{/+\z}{} unless $dir eq '/';
