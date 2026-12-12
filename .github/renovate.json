@@ -1,24 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>Mavergreen/shipyard"],
-  "customDatasources": {
-    "google-manifest": {
-      "description": "Upstream Antigravity CLI darwin_amd64 auto-updater manifest.",
-      "defaultRegistryUrlTemplate": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/darwin_amd64.json",
-      "format": "json",
-      "transformTemplates": ["{\"releases\":[{\"version\": version}]}"]
-    }
-  },
   "customManagers": [
-    {
-      "customType": "regex",
-      "description": "Antigravity CLI upstream version tracked from Google's darwin_amd64 manifest.",
-      "managerFilePatterns": ["/^UPSTREAM_VERSION$/"],
-      "matchStrings": ["^(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s*$"],
-      "depNameTemplate": "antigravity-cli",
-      "datasourceTemplate": "custom.google-manifest",
-      "versioningTemplate": "semver"
-    },
     {
       "customType": "regex",
       "managerFilePatterns": ["/^components/drydock/version$/"],

@@ -2,6 +2,8 @@
 
 Everything Mavergreen/antigravity-cli (`dev.mavergreen.antigravity-cli`, installed at `/usr/local/mavergreen/antigravity-cli`) depends on, and how a change to it reaches a release.
 
+This product is **its own upstream**: nothing external releases it.
+
 Antigravity itself is never shipped: the launcher downloads upstream binaries on the user's Mac into `~/.local/share/antigravity-cli/versions` and caches patched copies under `~/.local/share/antigravity-cli/cache/<version>-<flavour>-<key>/agy` (or under `$XDG_DATA_HOME/antigravity-cli`). The standalone archive bundles `drydock-macho-rewrite`, `libagy-seatbelt.dylib`, `recaulk`, `libcxx22`, and `computer-use-macosx`; the package carries the launcher, `drydock-macho-rewrite`, `libagy-seatbelt.dylib`, `requires`, and the Sparkle updater.
 
 ## Runtime requires
@@ -16,7 +18,7 @@ Verified present before launch (`share/antigravity-cli/requires`); bundled under
 
 | Ingredient | Pinned in | Renovate | On a bump |
 |---|---|---|---|
-| Antigravity (`agy`, Google), the upstream the launcher seeds | `UPSTREAM_VERSION` | ✅ custom manager, `custom.google-manifest` datasource | the push to `main` cuts `<new>-mavericks.1` |
+| our own source (own upstream) | `UPSTREAM_VERSION`: the declared release intent, bumped by hand | ❌ untrackable: nothing external releases it | bumping it on `main` is the decision to release |
 | `drydock-macho-rewrite`, the binary rewriter the launcher runs on Antigravity | `components/drydock/version`, verified against its release's `SHA256SUMS` at package time | ✅ custom manager, `github-releases` on `Mavergreen/drydock` | a bump repackages via `.N+1` |
 | Recaulk, the compatibility library (`libRecaulkSystem.dylib`) | `components/recaulk/version`, bare `YYYYMMDD.N` tag | ✅ custom manager, `github-releases` on `Mavergreen/recaulk` | a bump repackages the standalone archive and updates `requires` |
 | libcxx22, the libc++ runtime (`libc++.1.dylib`) | `components/libcxx22/version`, bare `Mavergreen/clang-22` release tag | ✅ custom manager, `github-releases` on `Mavergreen/clang-22` | a bump repackages the standalone archive and updates `requires` |
@@ -26,7 +28,9 @@ Verified present before launch (`share/antigravity-cli/requires`); bundled under
 
 ## Versioning
 
-- port
+- self-upstream-date
+
+The date comes from the newest own-code commit through shipyard's `release-version.sh`; ingredient-only releases keep that date and advance N.
 
 ## Declared state
 
@@ -42,7 +46,7 @@ Verified present before launch (`share/antigravity-cli/requires`); bundled under
 
 ## Upstream release notes
 
-No upstream release notes: Google does not publish per-version Antigravity CLI release notes URLs.
+No upstream release notes: this repo is its own upstream; Antigravity CLI's own releases are Google's and are not tied to our releases.
 
 ## Conformance deviations
 

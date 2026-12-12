@@ -23,7 +23,7 @@ h_setup() {
   mkdir -p "$_h_sh"
   cp "$H_REPO/packaging/recipe.in" "$_h_sh/recipe"
   printf 'recaulk https://example.invalid/recaulk/releases 20261208.1\nlibcxx22 https://example.invalid/clang-22/releases 22.1.8-mavericks.39\ncomputer-use-macosx https://example.invalid/computer-use-macosx/releases 20261202.1\n' > "$_h_sh/requires"
-  printf '0.1.0-mavericks.1\n' > "$_h_sh/version"
+  printf '20261212.1\n' > "$_h_sh/version"
   printf 'seatbelt\n' > "$_h_mg/antigravity-cli/libexec/antigravity-cli/libagy-seatbelt.dylib"
 
   cat > "$_h_mg/antigravity-cli/libexec/antigravity-cli/drydock-macho-rewrite" <<'DRYDOCK'

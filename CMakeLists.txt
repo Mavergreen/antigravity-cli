@@ -1,9 +1,14 @@
 cmake_minimum_required(VERSION 3.25)
 
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/UPSTREAM_VERSION" ANTIGRAVITY_UPSTREAM LIMIT_COUNT 1)
+set(ANTIGRAVITY_VERSION "${ANTIGRAVITY_UPSTREAM}")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+  file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" ANTIGRAVITY_VERSION LIMIT_COUNT 1)
+endif()
+
 project(Antigravity LANGUAGES C OBJC)
 
 find_package(MavericksShipyard REQUIRED)
-mavericks_resolve_version(ANTIGRAVITY_VERSION)
 include(Mavericks)
 include(MavericksCompatGuard)
 include(MavericksMode)
