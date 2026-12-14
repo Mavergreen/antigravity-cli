@@ -1,0 +1,1 @@
+Before you update, download install.sh from the Antigravity CLI releases page and run sh install.sh --pkg, which installs the command shims this version needs.

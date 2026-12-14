@@ -21,3 +21,13 @@ The [computer-use-macosx](https://github.com/Mavergreen/computer-use-macosx) MCP
 ```sh
 agy plugin disable computer-use-macosx
 ```
+
+On Mac OS X 10.9, when `agy` runs shell commands, it finds [Agent Command Shims](https://github.com/Mavergreen/agent-command-shims) first, so commands written for Linux or modern macOS (`sed -i`, `head -n -1`, `base64 -d`, `timeout`) work as expected.
+
+## Updating the pkg
+
+If you installed the `.pkg`, its updater keeps it current. This release also needs the Agent Command Shims pkg, so install both with:
+
+```sh
+curl -fsSL https://github.com/Mavergreen/antigravity-cli/releases/latest/download/install.sh | sh -s -- --pkg
+```
