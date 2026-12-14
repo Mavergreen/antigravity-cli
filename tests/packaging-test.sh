@@ -12,6 +12,9 @@ printf 'recaulk\n' > "$H/bundles/recaulk/lib/libRecaulkSystem.dylib"
 printf 'libcxx22\n' > "$H/bundles/libcxx22/lib/libc++.1.dylib"
 printf '#!/bin/sh\nexit 0\n' > "$H/bundles/computer-use-macosx/bin/computer-use-macosx"
 chmod +x "$H/bundles/computer-use-macosx/bin/computer-use-macosx"
+mkdir -p "$H/bundles/agent-command-shims/bin"
+printf '#!/bin/sh\necho shims-sed\n' > "$H/bundles/agent-command-shims/bin/sed"
+chmod +x "$H/bundles/agent-command-shims/bin/sed"
 
 R="$H/repo"
 mkdir -p "$R/build" "$R/components"
@@ -48,6 +51,12 @@ h_assert_contains "$list" "antigravity-cli-20261212.1/share/antigravity-cli/plug
 h_assert_contains "$list" "antigravity-cli-20261212.1/deps/recaulk/lib/libRecaulkSystem.dylib" "archive bundles recaulk"
 h_assert_contains "$list" "antigravity-cli-20261212.1/deps/libcxx22/lib/libc++.1.dylib" "archive bundles libcxx22"
 h_assert_contains "$list" "antigravity-cli-20261212.1/deps/computer-use-macosx/bin/computer-use-macosx" "archive bundles computer-use-macosx"
+for f in .agy-run .zshenv .zprofile .zshrc .zlogin .zlogout; do
+  h_assert_contains "$list" "antigravity-cli-20261212.1/share/antigravity-cli/zdotdir/$f" "archive carries the tool shell's zdotdir/$f"
+done
+h_assert_contains "$list" "antigravity-cli-20261212.1/deps/agent-command-shims/bin/sed" "archive bundles agent-command-shims"
+req="$(tar -xzOf "$sa" antigravity-cli-20261212.1/share/antigravity-cli/requires)"
+h_assert_contains "$req" "agent-command-shims https://github.com/Mavergreen/agent-command-shims/releases/latest 20261214.1" "requires names agent-command-shims at its pin"
 h_assert_not_contains "$list" "libexec/mavergreen" "archive excludes pkg-only pre-uninstall"
 
 h_done

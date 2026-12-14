@@ -15,7 +15,7 @@ repo="$(cd "$here/.." && pwd)"
 req="$out/.requires.$$"
 trap 'rm -f "$req"' EXIT
 : > "$req"
-for short in recaulk libcxx22 computer-use-macosx; do
+for short in recaulk libcxx22 computer-use-macosx agent-command-shims; do
   pin="$repo/components/$short/version"
   [ -f "$pin" ] || { echo "no components/$short/version" >&2; exit 1; }
   min="$(tr -d '[:space:]' < "$pin")"

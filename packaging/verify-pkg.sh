@@ -31,6 +31,7 @@ need "$t/libexec/mavergreen/pre-uninstall"
 need "$t/mavergreen.plist"
 for f in recipe recipe-id requires; do need "$t/share/antigravity-cli/$f"; done
 for f in plugin.json mcp_config.json; do need "$t/share/antigravity-cli/plugins/computer-use-macosx/$f"; done
+for f in .agy-run .zshenv .zprofile .zshrc .zlogin .zlogout; do need "$t/share/antigravity-cli/zdotdir/$f"; done
 need "$t/share/doc/antigravity-cli/README.md"
 need "$root/$app"
 # spec: packaging/build-pkg.sh -- the pkg requires the products the archive bundles under deps/, and carries none of them

@@ -14,6 +14,7 @@ MG=/usr/local/mavergreen
 T="$MG/antigravity-cli"
 
 h_assert_eq "$AGY_EXPECT_VERSION" "$(/usr/libexec/PlistBuddy -c 'Print :version' "$T/mavergreen.plist" 2>&1)" "the installed manifest is this run's antigravity-cli"
+[ -x "$MG/agent-command-shims/bin/sed" ] || h_assert_eq "missing" "present" "the agent-command-shims pkg agy requires is installed"
 
 rc=0; out="$("$MG/bin/agy" --version 2>&1)" || rc=$?
 h_assert_eq 0 "$rc" "agy --version fetches, patches, and runs upstream Antigravity: $out"
@@ -44,6 +45,7 @@ if [ -n "${AGY_STANDALONE_ARCHIVE:-}" ]; then
   rc=0; splug="$("$H/un packed/antigravity-cli-$AGY_EXPECT_VERSION/bin/agy" plugin list 2>&1)" || rc=$?
   h_assert_eq 0 "$rc" "the standalone archive's agy plugin list succeeds: $splug"
   h_assert_contains "$splug" "computer-use-macosx (enabled" "standalone archive links computer-use-macosx plugin"
+  [ -x "$H/un packed/antigravity-cli-$AGY_EXPECT_VERSION/deps/agent-command-shims/bin/sed" ] || h_assert_eq "missing" "present" "the standalone archive bundles agent-command-shims"
 fi
 
 rc=0; chk="$(/usr/local/bin/mavergreen check 2>&1)" || rc=$?

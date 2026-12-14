@@ -177,7 +177,7 @@ jobs:
           path: ${{ env.BUILD }}/dist/*
 
   # spec: SKILL.md "Acceptance on real 10.9" -- this run's pkg and standalone archive, installed in a stock
-  #       10.9.5 guest over the pinned recaulk, libcxx22 and computer-use-macosx it requires, and run; exit 77 fails here
+  #       10.9.5 guest over the pinned recaulk, libcxx22, computer-use-macosx and agent-command-shims it requires, and run; exit 77 fails here
   on-mavericks:
     needs: [version-check, build]
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -206,9 +206,11 @@ jobs:
           r="$(tr -d '[:space:]' < components/recaulk/version)"
           l="$(tr -d '[:space:]' < components/libcxx22/version)"
           c="$(tr -d '[:space:]' < components/computer-use-macosx/version)"
+          s="$(tr -d '[:space:]' < components/agent-command-shims/version)"
           fetch recaulk "$r" "recaulk-$r.pkg"
           fetch clang-22 "$l" "libcxx22-$l.pkg"
           fetch computer-use-macosx "$c" "computer-use-macosx-$c.pkg"
+          fetch agent-command-shims "$s" "agent-command-shims-$s.pkg"
           cp -R "$SHIPYARD_SCRIPTS" .shipyard-scripts
           git log -1 --format=%ct > deps/source-date-epoch
           ls deps dist
@@ -224,7 +226,7 @@ jobs:
           run: |
             set -eu
             sw_vers
-            for p in deps/recaulk-*.pkg deps/libcxx22-*.pkg deps/computer-use-macosx-*.pkg "dist/antigravity-cli-$AGY_EXPECT_VERSION.pkg"; do
+            for p in deps/recaulk-*.pkg deps/libcxx22-*.pkg deps/computer-use-macosx-*.pkg deps/agent-command-shims-*.pkg "dist/antigravity-cli-$AGY_EXPECT_VERSION.pkg"; do
               sudo installer -pkg "$p" -target /
             done
             export PATH="/usr/local/mavergreen/bin:$PATH"

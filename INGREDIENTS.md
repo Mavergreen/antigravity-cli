@@ -4,7 +4,7 @@ Everything Mavergreen/antigravity-cli (`dev.mavergreen.antigravity-cli`, install
 
 This product is **its own upstream**: nothing external releases it.
 
-Antigravity itself is never shipped: the launcher downloads upstream binaries on the user's Mac into `~/.local/share/antigravity-cli/versions` and caches patched copies under `~/.local/share/antigravity-cli/cache/<version>-<flavour>-<key>/agy` (or under `$XDG_DATA_HOME/antigravity-cli`). The standalone archive bundles `drydock-macho-rewrite`, `libagy-seatbelt.dylib`, `recaulk`, `libcxx22`, and `computer-use-macosx`; the package carries the launcher, `drydock-macho-rewrite`, `libagy-seatbelt.dylib`, `requires`, and the Sparkle updater.
+Antigravity itself is never shipped: the launcher downloads upstream binaries on the user's Mac into `~/.local/share/antigravity-cli/versions` and caches patched copies under `~/.local/share/antigravity-cli/cache/<version>-<flavour>-<key>/agy` (or under `$XDG_DATA_HOME/antigravity-cli`). The standalone archive bundles `drydock-macho-rewrite`, `libagy-seatbelt.dylib`, `recaulk`, `libcxx22`, `computer-use-macosx`, and `agent-command-shims`; the package carries the launcher, `drydock-macho-rewrite`, `libagy-seatbelt.dylib`, `requires`, and the Sparkle updater.
 
 ## Runtime requires
 
@@ -13,6 +13,7 @@ Verified present before launch (`share/antigravity-cli/requires`); bundled under
 - recaulk
 - libcxx22
 - computer-use-macosx
+- agent-command-shims
 
 ## Build ingredients
 
@@ -23,6 +24,7 @@ Verified present before launch (`share/antigravity-cli/requires`); bundled under
 | Recaulk, the compatibility library (`libRecaulkSystem.dylib`) | `components/recaulk/version`, bare `YYYYMMDD.N` tag | ✅ custom manager, `github-releases` on `Mavergreen/recaulk` | a bump repackages the standalone archive and updates `requires` |
 | libcxx22, the libc++ runtime (`libc++.1.dylib`) | `components/libcxx22/version`, bare `Mavergreen/clang-22` release tag | ✅ custom manager, `github-releases` on `Mavergreen/clang-22` | a bump repackages the standalone archive and updates `requires` |
 | computer-use-macosx, the MCP server (`computer-use-macosx`) | `components/computer-use-macosx/version`, bare `YYYYMMDD.N` tag | ✅ custom manager, `github-releases` on `Mavergreen/computer-use-macosx` | a bump repackages the standalone archive and updates `requires` |
+| Agent Command Shims, the GNU-style commands agy's shell finds first (`bin/sed` and so on) | `components/agent-command-shims/version`, bare `YYYYMMDD.N` tag | ✅ custom manager, `github-releases` on `Mavergreen/agent-command-shims` | a bump repackages the standalone archive and updates `requires` |
 | MacOSX10.9 SDK, CMake modules, compat guard, packaging and signing scripts | `Mavergreen/shipyard@v1` | ✅ github-actions manager tracks the tag | `@v1` moves without the pin changing, so nothing repackages by itself |
 | Sparkle, in the updater | shipyard's `fetch_sparkle_framework.sh`, pinned by hash there | ❌ untrackable: shipyard owns that pin | follows shipyard |
 
@@ -39,6 +41,7 @@ The date comes from the newest own-code commit through shipyard's `release-versi
 - recaulk: components/recaulk/version
 - libcxx22: components/libcxx22/version
 - computer-use-macosx: components/computer-use-macosx/version
+- agent-command-shims: components/agent-command-shims/version
 
 ## Trust
 

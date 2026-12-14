@@ -82,7 +82,7 @@ install_pkg() {
   trap 'exit 143' TERM
 
   plan=""
-  for pair in recaulk:recaulk libcxx22:clang-22 computer-use-macosx:computer-use-macosx antigravity-cli:antigravity-cli; do
+  for pair in recaulk:recaulk libcxx22:clang-22 computer-use-macosx:computer-use-macosx agent-command-shims:agent-command-shims antigravity-cli:antigravity-cli; do
     short="${pair%%:*}"; repo="${pair#*:}"
     url="$base/$repo/releases/latest/download"
     sums="$tmp/$repo.SHA256SUMS"

@@ -11,7 +11,7 @@ H_ORIG_PATH="$PATH"
 h_setup() {
   H_DONE=0
   trap h_teardown EXIT
-  unset XDG_DATA_HOME ANTIGRAVITY_VERSION AGY_UPSTREAM_MANIFEST AGY_RECAULK_DYLIB AGY_DRYDOCK_REWRITE AGY_SANDBOX_EXEC ANTIGRAVITY_GEMINI_DIR DYLD_INSERT_LIBRARIES
+  unset XDG_DATA_HOME ANTIGRAVITY_VERSION AGY_UPSTREAM_MANIFEST AGY_RECAULK_DYLIB AGY_DRYDOCK_REWRITE AGY_SANDBOX_EXEC ANTIGRAVITY_GEMINI_DIR DYLD_INSERT_LIBRARIES ZDOTDIR AGY_SHIMS_BIN AGY_ZDOTDIR_SAVED AGY_ZDOTDIR_WAS
   H="$(mktemp -d "${TMPDIR:-/tmp}/agy test.XXXXXX")"
   H="$(cd "$H" && pwd -P)"
   export H
@@ -22,7 +22,7 @@ h_setup() {
   _h_sh="$_h_mg/antigravity-cli/share/antigravity-cli"
   mkdir -p "$_h_sh"
   cp "$H_REPO/packaging/recipe.in" "$_h_sh/recipe"
-  printf 'recaulk https://example.invalid/recaulk/releases 20261208.1\nlibcxx22 https://example.invalid/clang-22/releases 22.1.8-mavericks.39\ncomputer-use-macosx https://example.invalid/computer-use-macosx/releases 20261202.1\n' > "$_h_sh/requires"
+  printf 'recaulk https://example.invalid/recaulk/releases 20261208.1\nlibcxx22 https://example.invalid/clang-22/releases 22.1.8-mavericks.39\ncomputer-use-macosx https://example.invalid/computer-use-macosx/releases 20261202.1\nagent-command-shims https://example.invalid/agent-command-shims/releases 20261214.1\n' > "$_h_sh/requires"
   printf '20261212.1\n' > "$_h_sh/version"
   printf 'seatbelt\n' > "$_h_mg/antigravity-cli/libexec/antigravity-cli/libagy-seatbelt.dylib"
 
@@ -48,6 +48,10 @@ DRYDOCK
   printf 'cu-1\n' > "$_h_mg/computer-use-macosx/mavergreen.plist"
   printf '#!/bin/sh\nexit 0\n' > "$_h_mg/computer-use-macosx/bin/computer-use-macosx"
   chmod +x "$_h_mg/computer-use-macosx/bin/computer-use-macosx"
+  mkdir -p "$_h_mg/agent-command-shims/bin"
+  printf 'shims-1\n' > "$_h_mg/agent-command-shims/mavergreen.plist"
+  printf '#!/bin/sh\nexec /usr/bin/sed "$@"\n' > "$_h_mg/agent-command-shims/bin/sed"
+  chmod +x "$_h_mg/agent-command-shims/bin/sed"
 
   cat > "$H/bin/sw_vers" <<'SW'
 #!/bin/sh
@@ -91,6 +95,10 @@ if [ "\${1-}" = "--version" ]; then
   fi
   printf '%s\n' "$_h_v"
   exit 0
+fi
+if [ "\${1-}" = "--run-tool-shell" ]; then
+  shift
+  exec "\$@"
 fi
 printf 'argv0=%s\n' "\$0"
 printf 'version=%s\n' "$_h_v"

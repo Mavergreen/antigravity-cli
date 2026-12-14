@@ -39,7 +39,55 @@ ag_setup_env() {
   export ANTIGRAVITY_DATA="$(ag_data_home)/antigravity-cli"
   mkdir -p "$ANTIGRAVITY_DATA" || :
 
+  ag_setup_shims
+
   return 0
+}
+
+# spec: tests/tool-shell-test.sh -- agy runs commands as `zsh -c`, whose /etc/zshenv path_helper puts /usr/bin
+#       first; every zsh in agy's process tree starts from our zdotdir, which runs the person's own startup files
+#       and then puts Agent Command Shims first. bash and sh -c run no path_helper, so the PATH bin/agy sets
+#       just before exec holds there.
+ag_setup_shims() {
+  if [ -d "$AGY_TREE/deps/agent-command-shims" ]; then
+    AGY_SHIMS_BIN="$(ag_tree_ref)/deps/agent-command-shims/bin"
+  else
+    AGY_SHIMS_BIN="$AGY_MG/agent-command-shims/bin"
+  fi
+  if [ ! -x "$AGY_SHIMS_BIN/sed" ]; then
+    _ag_su="$(awk '$1 == "agent-command-shims" { print $2 }' "$AGY_TREE/share/antigravity-cli/requires" 2>/dev/null || :)"
+    ag_die "could not find sed in $AGY_SHIMS_BIN${_ag_su:+; get Agent Command Shims from $_ag_su}"
+  fi
+  # spec: tests/tool-shell-test.sh -- agy started again inside agy's process tree keeps the person's ZDOTDIR
+  if [ -z "${AGY_ZDOTDIR_SAVED-}" ]; then
+    if [ -n "${ZDOTDIR+x}" ]; then
+      AGY_ZDOTDIR_SAVED=1
+      AGY_ZDOTDIR_WAS="$ZDOTDIR"
+    else
+      AGY_ZDOTDIR_SAVED=0
+      AGY_ZDOTDIR_WAS=
+    fi
+  fi
+  ZDOTDIR="$(ag_install_zdotdir)"
+  export AGY_SHIMS_BIN AGY_ZDOTDIR_SAVED AGY_ZDOTDIR_WAS ZDOTDIR
+}
+
+# spec: tests/tool-shell-test.sh -- running shells keep their ZDOTDIR when an update or rollback replaces
+#       the install tree, so the zdotdir is copied into the data directory; the tree's copy if that fails
+ag_install_zdotdir() {
+  _ag_zs="$AGY_TREE/share/antigravity-cli/zdotdir"
+  _ag_zd="$(ag_data_home)/antigravity-cli/zdotdir"
+  mkdir -p "$_ag_zd" 2>/dev/null || { printf '%s\n' "$(ag_tree_ref)/share/antigravity-cli/zdotdir"; return 0; }
+  for _ag_zf in .agy-run .zshenv .zprofile .zshrc .zlogin .zlogout; do
+    cmp -s "$_ag_zs/$_ag_zf" "$_ag_zd/$_ag_zf" && continue
+    # platform: 10.9's mv has neither -T nor -h, so perl's rename(2) replaces each file in one step
+    if ! { cp "$_ag_zs/$_ag_zf" "$_ag_zd/.$_ag_zf.$$" && perl -e 'rename($ARGV[0], $ARGV[1]) or exit 1' "$_ag_zd/.$_ag_zf.$$" "$_ag_zd/$_ag_zf"; } 2>/dev/null; then
+      rm -f "$_ag_zd/.$_ag_zf.$$"
+      printf '%s\n' "$(ag_tree_ref)/share/antigravity-cli/zdotdir"
+      return 0
+    fi
+  done
+  printf '%s\n' "$_ag_zd"
 }
 
 # spec: INGREDIENTS.md "Runtime requires" -- exposes computer-use-macosx as an Antigravity plugin

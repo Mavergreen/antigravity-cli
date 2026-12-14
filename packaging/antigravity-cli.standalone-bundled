@@ -1,3 +1,4 @@
 recaulk deps/recaulk
 libcxx22 deps/libcxx22
 computer-use-macosx deps/computer-use-macosx
+agent-command-shims deps/agent-command-shims

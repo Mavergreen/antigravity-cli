@@ -44,6 +44,9 @@ case "$_ag_os_v" in
         ;;
     esac
     ag_setup_computer_use
+    # spec: env.sh ag_setup_shims -- the launcher's own commands stay 10.9's; only Antigravity and its shells get the shims
+    PATH="$AGY_SHIMS_BIN:$PATH"
+    export PATH
     exec "$_ag_bin" "$@"
     ;;
   *)

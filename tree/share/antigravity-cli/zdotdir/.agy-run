@@ -1,0 +1,15 @@
+# platform: macOS-only -- every zsh in agy's process tree starts from this ZDOTDIR, because /etc/zshenv's
+#   path_helper puts /usr/bin first in each one; run the person's own startup file with their ZDOTDIR,
+#   then take ZDOTDIR back for the next file and for child zsh's, and put Agent Command Shims first again
+__agy_ours=$ZDOTDIR
+if [[ $__agy_user_set == 1 ]]; then ZDOTDIR=$__agy_user; else unset ZDOTDIR; fi
+if [[ -f ${ZDOTDIR:-$HOME}/$__agy_file ]]; then source "${ZDOTDIR:-$HOME}/$__agy_file"; fi
+if [[ -n ${ZDOTDIR+x} ]]; then __agy_user_set=1 __agy_user=$ZDOTDIR; else __agy_user_set=0 __agy_user=; fi
+ZDOTDIR=$__agy_ours
+export ZDOTDIR
+() {
+  emulate -L zsh
+  if [[ -n $AGY_SHIMS_BIN ]]; then path=("$AGY_SHIMS_BIN" "${(@)path:#$AGY_SHIMS_BIN}"); fi
+}
+export PATH
+unset __agy_ours __agy_file

@@ -29,4 +29,18 @@ rc=0
 ("$AGY" --version) >/dev/null 2>&1 || rc=$?
 h_assert_eq "$rc" "1" "launcher refuses to run when required product is missing"
 
+printf 'recaulk-1\n' > "$H/root/usr/local/mavergreen/recaulk/mavergreen.plist"
+rm -f "$H/root/usr/local/mavergreen/agent-command-shims/mavergreen.plist"
+rc=0
+err="$("$AGY" --version 2>&1 >/dev/null)" || rc=$?
+h_assert_eq "$rc" "1" "launcher refuses to run without agent-command-shims"
+h_assert_contains "$err" "agent-command-shims is not installed" "launcher names the missing shims"
+
+printf 'shims-1\n' > "$H/root/usr/local/mavergreen/agent-command-shims/mavergreen.plist"
+rm -f "$H/root/usr/local/mavergreen/agent-command-shims/bin/sed"
+rc=0
+err="$("$AGY" --version 2>&1 >/dev/null)" || rc=$?
+h_assert_eq "$rc" "1" "launcher refuses to run when the shims have no sed"
+h_assert_contains "$err" "https://example.invalid/agent-command-shims/releases" "a damaged shims install names where to get them"
+
 h_done
