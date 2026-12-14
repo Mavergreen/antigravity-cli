@@ -202,15 +202,10 @@ jobs:
       - name: Stage the pinned requirements and shipyard's scripts for the guest
         run: |
           set -eu
-          fetch() { sh "$SHIPYARD_SCRIPTS/fetch-release-pkg.sh" "$@" deps >/dev/null; }
-          r="$(tr -d '[:space:]' < components/recaulk/version)"
-          l="$(tr -d '[:space:]' < components/libcxx22/version)"
-          c="$(tr -d '[:space:]' < components/computer-use-macosx/version)"
-          s="$(tr -d '[:space:]' < components/agent-command-shims/version)"
-          fetch recaulk "$r" "recaulk-$r.pkg"
-          fetch clang-22 "$l" "libcxx22-$l.pkg"
-          fetch computer-use-macosx "$c" "computer-use-macosx-$c.pkg"
-          fetch agent-command-shims "$s" "agent-command-shims-$s.pkg"
+          pin() { tr -d '[:space:]' < "components/$1/version"; }
+          sh "$SHIPYARD_SCRIPTS/install-products.sh" --fetch-to deps \
+            "recaulk@$(pin recaulk)" "libcxx22@$(pin libcxx22)" "computer-use-macosx@$(pin computer-use-macosx)" \
+            "agent-command-shims@$(pin agent-command-shims)"
           cp -R "$SHIPYARD_SCRIPTS" .shipyard-scripts
           git log -1 --format=%ct > deps/source-date-epoch
           ls deps dist
@@ -226,9 +221,8 @@ jobs:
           run: |
             set -eu
             sw_vers
-            for p in deps/recaulk-*.pkg deps/libcxx22-*.pkg deps/computer-use-macosx-*.pkg deps/agent-command-shims-*.pkg "dist/antigravity-cli-$AGY_EXPECT_VERSION.pkg"; do
-              sudo installer -pkg "$p" -target /
-            done
+            sh deps/install.sh || exit 1
+            sudo installer -pkg "dist/antigravity-cli-$AGY_EXPECT_VERSION.pkg" -target / || exit 1
             export PATH="/usr/local/mavergreen/bin:$PATH"
             SOURCE_DATE_EPOCH="$(cat deps/source-date-epoch)"; export SOURCE_DATE_EPOCH
             TMPDIR="${TMPDIR:-$(getconf DARWIN_USER_TEMP_DIR)}"; export TMPDIR
