@@ -1,0 +1,1 @@
+Antigravity's shells now take the command shims from the shims' own setup file, so a shims update reaches them without a new Antigravity.

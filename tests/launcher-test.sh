@@ -43,4 +43,12 @@ err="$("$AGY" --version 2>&1 >/dev/null)" || rc=$?
 h_assert_eq "$rc" "1" "launcher refuses to run when the shims have no sed"
 h_assert_contains "$err" "https://example.invalid/agent-command-shims/releases" "a damaged shims install names where to get them"
 
+printf '#!/bin/sh\n' > "$H/root/usr/local/mavergreen/agent-command-shims/bin/sed"
+chmod +x "$H/root/usr/local/mavergreen/agent-command-shims/bin/sed"
+rm -f "$H/root/usr/local/mavergreen/agent-command-shims/share/agent-command-shims/env.sh"
+rc=0
+err="$("$AGY" --version 2>&1 >/dev/null)" || rc=$?
+h_assert_eq "$rc" "1" "launcher refuses shims too old to have env.sh"
+h_assert_contains "$err" "https://example.invalid/agent-command-shims/releases" "shims without env.sh name where to get newer ones"
+
 h_done

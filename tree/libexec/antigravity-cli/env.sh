@@ -50,13 +50,15 @@ ag_setup_env() {
 #       just before exec holds there.
 ag_setup_shims() {
   if [ -d "$AGY_TREE/deps/agent-command-shims" ]; then
-    AGY_SHIMS_BIN="$(ag_tree_ref)/deps/agent-command-shims/bin"
+    _ag_shims="$(ag_tree_ref)/deps/agent-command-shims"
   else
-    AGY_SHIMS_BIN="$AGY_MG/agent-command-shims/bin"
+    _ag_shims="$AGY_MG/agent-command-shims"
   fi
-  if [ ! -x "$AGY_SHIMS_BIN/sed" ]; then
+  AGENT_COMMAND_SHIMS_BIN="$_ag_shims/bin"
+  AGY_SHIMS_ENV="$_ag_shims/share/agent-command-shims/env.sh"
+  if [ ! -x "$AGENT_COMMAND_SHIMS_BIN/sed" ] || [ ! -f "$AGY_SHIMS_ENV" ]; then
     _ag_su="$(awk '$1 == "agent-command-shims" { print $2 }' "$AGY_TREE/share/antigravity-cli/requires" 2>/dev/null || :)"
-    ag_die "could not find sed in $AGY_SHIMS_BIN${_ag_su:+; get Agent Command Shims from $_ag_su}"
+    ag_die "could not find sed and share/agent-command-shims/env.sh in $_ag_shims${_ag_su:+; get Agent Command Shims from $_ag_su}"
   fi
   # spec: tests/tool-shell-test.sh -- agy started again inside agy's process tree keeps the person's ZDOTDIR
   if [ -z "${AGY_ZDOTDIR_SAVED-}" ]; then
@@ -69,7 +71,7 @@ ag_setup_shims() {
     fi
   fi
   ZDOTDIR="$(ag_install_zdotdir)"
-  export AGY_SHIMS_BIN AGY_ZDOTDIR_SAVED AGY_ZDOTDIR_WAS ZDOTDIR
+  export AGENT_COMMAND_SHIMS_BIN AGY_SHIMS_ENV AGY_ZDOTDIR_SAVED AGY_ZDOTDIR_WAS ZDOTDIR
 }
 
 # spec: tests/tool-shell-test.sh -- running shells keep their ZDOTDIR when an update or rollback replaces

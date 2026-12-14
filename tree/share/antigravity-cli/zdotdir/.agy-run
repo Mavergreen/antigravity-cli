@@ -7,9 +7,5 @@ if [[ -f ${ZDOTDIR:-$HOME}/$__agy_file ]]; then source "${ZDOTDIR:-$HOME}/$__agy
 if [[ -n ${ZDOTDIR+x} ]]; then __agy_user_set=1 __agy_user=$ZDOTDIR; else __agy_user_set=0 __agy_user=; fi
 ZDOTDIR=$__agy_ours
 export ZDOTDIR
-() {
-  emulate -L zsh
-  if [[ -n $AGY_SHIMS_BIN ]]; then path=("$AGY_SHIMS_BIN" "${(@)path:#$AGY_SHIMS_BIN}"); fi
-}
-export PATH
+if [[ -f ${AGY_SHIMS_ENV-} ]]; then source "$AGY_SHIMS_ENV"; fi
 unset __agy_ours __agy_file
