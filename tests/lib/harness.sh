@@ -8,10 +8,30 @@ H_REPO="$(cd "$(dirname "$0")/.." && pwd)"
 H_ORIG_HOME="${HOME-}"
 H_ORIG_PATH="$PATH"
 
+# spec: agent-command-shims share/agent-command-shims/env.sh -- a stand-in keeping its contract: put
+#       AGENT_COMMAND_SHIMS_BIN first on PATH, once, changing nothing else; $2 is one more entry to put first
+h_fake_shims_env() {
+  cat > "$1" <<EOF
+__acs_d="\${AGENT_COMMAND_SHIMS_BIN:-/usr/local/mavergreen/agent-command-shims/bin}"
+__acs_p=":\${PATH-}:"
+while :; do
+  case "\$__acs_p" in
+    *":\$__acs_d:"*) __acs_p="\${__acs_p%%:"\$__acs_d":*}:\${__acs_p#*:"\$__acs_d":}" ;;
+    *) break ;;
+  esac
+done
+__acs_p="\${__acs_p#:}"
+__acs_p="\${__acs_p%:}"
+PATH="${2:+$2:}\$__acs_d\${__acs_p:+:\$__acs_p}"
+export PATH
+unset __acs_d __acs_p
+EOF
+}
+
 h_setup() {
   H_DONE=0
   trap h_teardown EXIT
-  unset XDG_DATA_HOME ANTIGRAVITY_VERSION AGY_UPSTREAM_MANIFEST AGY_RECAULK_DYLIB AGY_DRYDOCK_REWRITE AGY_SANDBOX_EXEC ANTIGRAVITY_GEMINI_DIR DYLD_INSERT_LIBRARIES ZDOTDIR AGY_SHIMS_BIN AGY_ZDOTDIR_SAVED AGY_ZDOTDIR_WAS
+  unset XDG_DATA_HOME ANTIGRAVITY_VERSION AGY_UPSTREAM_MANIFEST AGY_RECAULK_DYLIB AGY_DRYDOCK_REWRITE AGY_SANDBOX_EXEC ANTIGRAVITY_GEMINI_DIR DYLD_INSERT_LIBRARIES ZDOTDIR AGY_SHIMS_BIN AGY_SHIMS_ENV AGENT_COMMAND_SHIMS_BIN AGY_ZDOTDIR_SAVED AGY_ZDOTDIR_WAS
   H="$(mktemp -d "${TMPDIR:-/tmp}/agy test.XXXXXX")"
   H="$(cd "$H" && pwd -P)"
   export H
@@ -22,7 +42,7 @@ h_setup() {
   _h_sh="$_h_mg/antigravity-cli/share/antigravity-cli"
   mkdir -p "$_h_sh"
   cp "$H_REPO/packaging/recipe.in" "$_h_sh/recipe"
-  printf 'recaulk https://example.invalid/recaulk/releases 20261208.1\nlibcxx22 https://example.invalid/clang-22/releases 22.1.8-mavericks.39\ncomputer-use-macosx https://example.invalid/computer-use-macosx/releases 20261202.1\nagent-command-shims https://example.invalid/agent-command-shims/releases 20261214.1\n' > "$_h_sh/requires"
+  printf 'recaulk https://example.invalid/recaulk/releases 20261208.1\nlibcxx22 https://example.invalid/clang-22/releases 22.1.8-mavericks.39\ncomputer-use-macosx https://example.invalid/computer-use-macosx/releases 20261202.1\nagent-command-shims https://example.invalid/agent-command-shims/releases 20261214.2\n' > "$_h_sh/requires"
   printf '20261212.1\n' > "$_h_sh/version"
   printf 'seatbelt\n' > "$_h_mg/antigravity-cli/libexec/antigravity-cli/libagy-seatbelt.dylib"
 
@@ -52,6 +72,8 @@ DRYDOCK
   printf 'shims-1\n' > "$_h_mg/agent-command-shims/mavergreen.plist"
   printf '#!/bin/sh\nexec /usr/bin/sed "$@"\n' > "$_h_mg/agent-command-shims/bin/sed"
   chmod +x "$_h_mg/agent-command-shims/bin/sed"
+  mkdir -p "$_h_mg/agent-command-shims/share/agent-command-shims"
+  h_fake_shims_env "$_h_mg/agent-command-shims/share/agent-command-shims/env.sh"
 
   cat > "$H/bin/sw_vers" <<'SW'
 #!/bin/sh

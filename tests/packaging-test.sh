@@ -15,6 +15,8 @@ chmod +x "$H/bundles/computer-use-macosx/bin/computer-use-macosx"
 mkdir -p "$H/bundles/agent-command-shims/bin"
 printf '#!/bin/sh\necho shims-sed\n' > "$H/bundles/agent-command-shims/bin/sed"
 chmod +x "$H/bundles/agent-command-shims/bin/sed"
+mkdir -p "$H/bundles/agent-command-shims/share/agent-command-shims"
+h_fake_shims_env "$H/bundles/agent-command-shims/share/agent-command-shims/env.sh"
 
 R="$H/repo"
 mkdir -p "$R/build" "$R/components"
@@ -56,7 +58,8 @@ for f in .agy-run .zshenv .zprofile .zshrc .zlogin .zlogout; do
 done
 h_assert_contains "$list" "antigravity-cli-20261212.1/deps/agent-command-shims/bin/sed" "archive bundles agent-command-shims"
 req="$(tar -xzOf "$sa" antigravity-cli-20261212.1/share/antigravity-cli/requires)"
-h_assert_contains "$req" "agent-command-shims https://github.com/Mavergreen/agent-command-shims/releases/latest 20261214.1" "requires names agent-command-shims at its pin"
+h_assert_contains "$list" "antigravity-cli-20261212.1/deps/agent-command-shims/share/agent-command-shims/env.sh" "archive bundles the shims' env.sh"
+h_assert_contains "$req" "agent-command-shims https://github.com/Mavergreen/agent-command-shims/releases/latest $(cat "$H_REPO/components/agent-command-shims/version")" "requires names agent-command-shims at its pin"
 h_assert_not_contains "$list" "libexec/mavergreen" "archive excludes pkg-only pre-uninstall"
 
 h_done

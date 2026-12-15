@@ -68,6 +68,13 @@ h_assert_contains "$(tool "$AGY" --run-tool-shell /bin/zsh -c 'zsh -i +m -c true
   "a zsh started from the tool shell also reads the moved ZDOTDIR's .zshrc"
 rm -f "$HOME/.zshenv"
 
+h_fake_shims_env "$MG/agent-command-shims/share/agent-command-shims/env.sh" /acs-env-ran
+h_assert_eq "$(tool "$AGY" --run-tool-shell /bin/zsh -c 'echo "${PATH%%:*}"')" "/acs-env-ran" \
+  "the zsh tool shell takes its PATH from the shims' own env.sh"
+h_assert_eq "$(tool "$AGY" --run-tool-shell /bin/bash -c 'echo "${PATH%%:*}"')" "/acs-env-ran" \
+  "agy's own environment takes its PATH from the shims' own env.sh"
+h_fake_shims_env "$MG/agent-command-shims/share/agent-command-shims/env.sh"
+
 # spec: lib.sh ag_tree_ref -- a standalone install is reached through current, which install.sh repoints on update
 S="$HOME/.local/share/antigravity-cli"
 mkdir -p "$S"
@@ -78,8 +85,9 @@ for p in recaulk libcxx22 computer-use-macosx agent-command-shims; do
 done
 ln -s antigravity-cli-1 "$S/current"
 tool "$S/current/bin/agy" --version >/dev/null 2>&1 || h_assert_eq "failed" "ran" "standalone agy --version warms its cache"
-out="$(tool "$S/current/bin/agy" --run-tool-shell /bin/zsh -c 'echo "$AGY_SHIMS_BIN"; command -v sed')"
+out="$(tool "$S/current/bin/agy" --run-tool-shell /bin/zsh -c 'echo "$AGENT_COMMAND_SHIMS_BIN"; echo "$AGY_SHIMS_ENV"; command -v sed')"
 h_assert_eq "$out" "$S/current/deps/agent-command-shims/bin
+$S/current/deps/agent-command-shims/share/agent-command-shims/env.sh
 $S/current/deps/agent-command-shims/bin/sed" "a standalone install finds its bundled shims through current"
 
 h_done

@@ -45,7 +45,7 @@ The date comes from the newest own-code commit through shipyard's `release-versi
 
 ## Trust
 
-- trust: binary patching with drydock and recaulk injection
+- trust: deviates: QUEUE 286: agy embeds a 21-root bundle and rustls besides the Security.framework path Recaulk back-fills; which connections bypass the keychain is unmeasured
 
 ## Upstream release notes
 
