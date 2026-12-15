@@ -51,7 +51,9 @@ if [ -n "${AGY_DRYDOCK_BINARY:-}" ]; then
   cp "$AGY_DRYDOCK_BINARY" "$T/libexec/antigravity-cli/drydock-macho-rewrite"
   chmod 755 "$T/libexec/antigravity-cli/drydock-macho-rewrite"
 else
-  sh "$REPO/packaging/fetch-drydock.sh" "$(tr -d '[:space:]' < "$REPO/components/drydock/version")" "$T/libexec/antigravity-cli" >&2
+  sh "$SHIPYARD_SCRIPTS/fetch_product_tar.sh" --platform macos-universal --thin x86_64 drydock "$(tr -d '[:space:]' < "$REPO/components/drydock/version")" "$work/drydock" >&2
+  cp "$work/drydock/bin/drydock-macho-rewrite" "$T/libexec/antigravity-cli/drydock-macho-rewrite"
+  chmod 755 "$T/libexec/antigravity-cli/drydock-macho-rewrite"
 fi
 sh "$REPO/packaging/render-recipe.sh" "$T/libexec/antigravity-cli/drydock-macho-rewrite" "$T/share/antigravity-cli"
 cp "$REPO/LICENSE" "$REPO/README.md" "$T/share/doc/antigravity-cli/" 2>/dev/null || :

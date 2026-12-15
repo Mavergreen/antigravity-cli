@@ -115,9 +115,8 @@ jobs:
       - name: Verify the package payload
         run: |
           set -eu
-          mkdir -p "$BUILD/drydock"
-          sh packaging/fetch-drydock.sh "$(cat components/drydock/version)" "$BUILD/drydock"
-          sh packaging/verify-pkg.sh "$BUILD/dist/antigravity-cli-${{ steps.ver.outputs.ver }}.pkg" "$BUILD/drydock/drydock-macho-rewrite"
+          sh "$SHIPYARD_SCRIPTS/fetch_product_tar.sh" --platform macos-universal --thin x86_64 drydock "$(cat components/drydock/version)" "$BUILD/drydock"
+          sh packaging/verify-pkg.sh "$BUILD/dist/antigravity-cli-${{ steps.ver.outputs.ver }}.pkg" "$BUILD/drydock/bin/drydock-macho-rewrite"
 
       - name: Ship the one-command installer
         run: cp install.sh "$BUILD/dist/install.sh"

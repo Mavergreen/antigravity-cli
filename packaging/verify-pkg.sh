@@ -17,7 +17,7 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/verify-pkg.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 root="$work/root"
 mkdir "$root"
-err="$(sh "$HERE/extract-component.sh" "$pkg" dev.mavergreen.antigravity-cli "$root" 2>&1)" || { echo "verify-pkg: $err" >&2; exit 1; }
+err="$(sh "$SHIPYARD_SCRIPTS/pkg_read.sh" payload "$pkg" dev.mavergreen.antigravity-cli "$root" 2>&1)" || { echo "verify-pkg: $err" >&2; exit 1; }
 t="$root/usr/local/mavergreen/antigravity-cli"
 need() { [ -e "$1" ] || { echo "verify-pkg: payload lacks ${1#"$root"/}" >&2; exit 1; }; }
 needx() { need "$1"; [ -x "$1" ] || { echo "verify-pkg: ${1#"$root"/} is not executable" >&2; exit 1; }; }
