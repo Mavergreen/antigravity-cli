@@ -53,6 +53,7 @@ No upstream release notes: this repo is its own upstream; Antigravity CLI's own 
 
 ## Conformance deviations
 
+- unpinned:install.sh: the shared launcher prints the latest installer command for a new account. It fetches nothing itself. Reconsider if the README pins the install command.
 - standalone-install-name:deps/libcxx22/lib/libc++abi.1.dylib: the family ABI forwarding library uses one identity per process and is loaded by its companion through @loader_path. Retire with the corresponding clang-22 exception.
 - cxxabi:antigravity-cli-*/deps/libcxx22/lib/libc++abi.1.dylib: the archive carries one byte-identical copy of the verified family ABI forwarding library, which the patched Antigravity loads through the bundled libc++. Retire with the corresponding libcxx22 conformance declaration.
 - cxxabi:antigravity-cli-*/deps/recaulk/lib/librecaulk-cxxabi-exports.a: the archive carries Recaulk's own standalone archive unchanged, and with it this static archive, which deliberately defines the two C++ ABI vtables the system exports for libcxx22's libc++abi.1.dylib; nothing in this archive links it. Retire with the corresponding recaulk conformance declaration.
