@@ -45,7 +45,7 @@ The date comes from the newest own-code commit through shipyard's `release-versi
 
 ## Trust
 
-- trust: deviates: QUEUE 286: agy embeds a 21-root bundle and rustls besides the Security.framework path Recaulk back-fills; which connections bypass the keychain is unmeasured
+- trust: deviates: QUEUE 286: agy embeds Google's pki.goog roots for its Clearcut and Code Assist clients; one measured run verified all 10 connections through the Security.framework path Recaulk back-fills, but when those clients use the embedded roots is unmeasured
 
 ## Upstream release notes
 
