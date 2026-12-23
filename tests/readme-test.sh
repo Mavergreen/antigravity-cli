@@ -12,6 +12,6 @@ CURL='curl -fsSL https://github.com/Mavergreen/antigravity-cli/releases/latest/d
 h_assert_contains "$USE" "$CURL" "How to use gives the one-command install"
 h_assert_contains "$USE" 'export PATH="$HOME/.local/bin:$PATH"' "How to use puts the standalone launcher first"
 h_assert_contains "$USE" "/usr/local/bin/agy" "How to use mentions the optional shared launcher"
-h_assert_contains "$(sed -n '/^shared_launcher()/,/^}/p' "$H_REPO/install.sh")" "echo '$CURL' >&2" \
+h_assert_contains "$({ sed -n '/^mg_cmd=/p; /^shared_launcher()/,/^}/p' "$H_REPO/install.sh"; echo shared_launcher; } | sh)" "echo '$CURL' >&2" \
   "the shared launcher prints the README's install command"
 h_done
