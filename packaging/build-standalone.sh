@@ -70,7 +70,9 @@ while read -r short path || [ -n "$short" ]; do
     [ -f "$pin" ] || die "no components/$short/version to bundle $short from"
     src="$work/fetched/$short"
     mkdir -p "$work/fetched"
-    sh "$SHIPYARD_SCRIPTS/fetch_product_tar.sh" --platform macos-x86_64 "$short" "$(tr -d '[:space:]' < "$pin")" "$src" >/dev/null
+    # platform: libcxx22's standalone archive is universal; this one ships x86_64 only
+    case "$short" in libcxx22) set -- --platform macos-universal --thin x86_64 ;; *) set -- --platform macos-x86_64 ;; esac
+    sh "$SHIPYARD_SCRIPTS/fetch_product_tar.sh" "$@" "$short" "$(tr -d '[:space:]' < "$pin")" "$src" >/dev/null
   fi
   mkdir -p "$T/$path"
   cp -Rp "$src/." "$T/$path/"
